@@ -35,6 +35,7 @@ OUTPUT_PATH  = DATA_DIR / "lcoh_grid.csv"
 
 # ── Lazy imports so the module loads fast ────────────────────────────────────
 def _get_model():
+    """Lazy import of model functions to speed up module loading."""
     from utils import DEFAULT_PARAMS, TechEconomicParams
     from pypsa_model import run_lcoh_from_arrays, LCOHResult
     return DEFAULT_PARAMS, TechEconomicParams, run_lcoh_from_arrays, LCOHResult
@@ -164,6 +165,7 @@ def solve_all_cells(
 
 
 def print_summary(df: pd.DataFrame):
+    """Print summary statistics of the LCOH results including min, max, mean, and best/worst cells."""
     valid = df[df["lcoh_usd_per_kg"].notna() & (df["lcoh_usd_per_kg"] < 100)]
     print(f"\n{'='*60}")
     print(f"  LCOH Grid Results — {len(valid)}/{len(df)} cells solved")
@@ -188,6 +190,7 @@ def run(
     resume:     bool  = False,
     solver:     str   = "highs",
 ):
+    """Main function to run the LCOH grid computation for all cells."""
     print("=" * 60)
     print("  Algeria LCOH Grid Precomputation")
     print("=" * 60)
@@ -202,7 +205,7 @@ def run(
     print(f"  Time resolution: {weeks} representative weeks")
     print(f"  Wind enabled   : {allow_wind}")
     print(f"  Grid backup    : {allow_grid}")
-    print(f"  Est. runtime   : ~{len(cells) * 2 / 60:.0f} min\n")
+    print(f"  Est. runtime   : ~{len(cells) * 1.5 / 60:.0f} min\n")
 
     t0  = time.time()
     df  = solve_all_cells(

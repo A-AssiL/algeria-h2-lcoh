@@ -84,6 +84,7 @@ STATS_PATH = DATA_DIR / "grid_cf_stats.csv"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def ensure_cell_id(df: pd.DataFrame) -> pd.DataFrame:
+    """Ensure the DataFrame has a 'cell_id' column, creating it from lat/lon if missing."""
     df = df.copy()
     if "cell_id" not in df.columns:
         df["cell_id"] = df["lat"].round(4).astype(str) + "_" + df["lon"].round(4).astype(str)
@@ -92,13 +93,14 @@ def ensure_cell_id(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def detect_resolution(df: pd.DataFrame) -> float:
+    """Detect the grid resolution from the longitude differences in the DataFrame."""
     lons = np.sort(df["lon"].unique())
     return float(np.round(np.median(np.diff(lons)), 4)) if len(lons) > 1 else 1.0
 
 
 def make_complete_grid(df: pd.DataFrame, resolution: float) -> pd.DataFrame:
     """All (lat,lon) points in the bounding box — NaN for cells not in df."""
-    half = resolution / 2.0
+    half = resolution / 1.5
     lats = np.round(np.arange(
         np.floor(df["lat"].min() / resolution) * resolution,
         np.ceil (df["lat"].max() / resolution) * resolution + half,
@@ -126,7 +128,7 @@ def make_complete_grid(df: pd.DataFrame, resolution: float) -> pd.DataFrame:
 @st.cache_data
 def build_geojson(lats, lons, cell_ids, resolution: float) -> dict:
     """One exact-size GeoJSON polygon per cell — neighbours share edges."""
-    half = resolution / 2.0
+    half = resolution / 1.5
     features = []
     for lat, lon, cid in zip(lats, lons, cell_ids):
         features.append({
@@ -172,7 +174,21 @@ def rescale_lcoh(base_df, new_discount, new_lifetime, new_solar_capex,
                  base_discount=0.08, base_lifetime=25, base_solar_capex=600.0,
                  base_elec_capex=700.0, base_elec_eff=55.0,
                  base_grid_price=9.0,  base_dzd_usd=134.5) -> pd.DataFrame:
+    """Rescale LCOH based on new financial parameters. If cost columns are missing, use base LCOH."""
     df = base_df.copy()
+
+    # Check if cost columns exist
+    cost_cols = ["cost_solar", "cost_wind", "cost_electrolyzer", "cost_h2_storage", "cost_battery", "cost_grid", "h2_produced_kg"]
+    if not all(col in df.columns for col in cost_cols):
+        # Fallback: use base LCOH as scaled, set defaults for other columns
+        df["lcoh_scaled"] = df.get("lcoh_usd_per_kg", np.nan)
+        df["lcoh_dzd_scaled"] = df["lcoh_scaled"] * new_dzd_usd
+        df["pct_renewable"] = 0.0  # default
+        df["solar_full_load_hours"] = df.get("solar_full_load_hours", 0.0)
+        df["wind_cf_mean"] = df.get("wind_cf_mean", 0.0)
+        df["solar_capacity_kw"] = df.get("solar_capacity_kw", 0.0)
+        df["electrolyzer_capacity_kw"] = df.get("electrolyzer_capacity_kw", 0.0)
+        return df
 
     def crf(r, n):
         return (1/n) if r == 0 else r*(1+r)**n / ((1+r)**n - 1)

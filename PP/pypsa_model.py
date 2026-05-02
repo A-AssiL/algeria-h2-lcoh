@@ -62,6 +62,7 @@ class LCOHResult:
 
 
     def to_dict(self) -> dict:
+        """Convert the LCOHResult to a dictionary with rounded values."""
         return {
             "status":                       self.status,
             "lcoh_usd_per_kg":              round(self.lcoh_usd_per_kg, 4),
@@ -216,6 +217,7 @@ def build_network(
 
 
 def solve_network(net: pypsa.Network, solver_name: str = "highs") -> str:
+    """Solve the PyPSA network optimization problem and return the status."""
     try:
         net.optimize(solver_name=solver_name,
                      solver_options={"time_limit": 120})
@@ -230,6 +232,7 @@ def extract_results(
     params:     TechEconomicParams,
     wind_cf:    np.ndarray,
 ) -> LCOHResult:
+    """Extract results from the solved PyPSA network and compute LCOH."""
     r = params.discount_rate
 
     def cap(df, name):
